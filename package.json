@@ -10,8 +10,10 @@
     "dev:server": "tsx server/index.ts",
     "build": "tsc -b && vite build",
     "build:server": "esbuild server/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/index.mjs",
-    "build:all": "npm run build && npm run build:server",
+    "build:coop": "esbuild server/coopServer.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/coop.mjs",
+    "build:all": "npm run build && npm run build:server && npm run build:coop",
     "start": "node dist-server/index.mjs",
+    "start:coop": "node dist-server/coop.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },

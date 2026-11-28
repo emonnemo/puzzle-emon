@@ -120,6 +120,16 @@ export function createCoopWebSocketServer() {
     maxPayload: 10 * 1024 * 1024,
   });
 
+  // Periodic WebSocket ping keeps connections alive through Render / proxy idle timeouts
+  const heartbeatInterval = setInterval(() => {
+    for (const client of wss.clients) {
+      if (client.readyState === WebSocket.OPEN) {
+        client.ping();
+      }
+    }
+  }, 25_000);
+  heartbeatInterval.unref?.();
+
   wss.on('connection', (ws) => {
     const session: ClientSession = {
       ws,
