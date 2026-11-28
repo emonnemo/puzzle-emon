@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: puzzle-emon-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-puzzleemon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_strong_password}
+      POSTGRES_DB: ${POSTGRES_DB:-puzzleemon}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-puzzleemon} -d ${POSTGRES_DB:-puzzleemon}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: puzzle-emon-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      UPLOAD_DIR: /data/uploads
+      DATABASE_URL: postgresql://${POSTGRES_USER:-puzzleemon}:${POSTGRES_PASSWORD:-changeme_strong_password}@postgres:5432/${POSTGRES_DB:-puzzleemon}
+      SESSION_SECRET: ${SESSION_SECRET:-change_this_to_a_long_random_hex_string}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      - puzzle_uploads:/data/uploads
+
+volumes:
+  pg_data:
+  puzzle_uploads:
