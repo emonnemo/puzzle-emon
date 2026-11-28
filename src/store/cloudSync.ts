@@ -30,14 +30,23 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
+function getBasePrefix(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
 export function buildShareUrl(shareSlug: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return `${origin}/p/${encodeURIComponent(shareSlug)}`;
+  return `${origin}${getBasePrefix()}p/${encodeURIComponent(shareSlug)}`;
 }
 
 export function getShareSlugFromLocation(): string | null {
   if (typeof window === 'undefined') return null;
-  const pathMatch = window.location.pathname.match(/^\/p\/([^/?#]+)/);
+  const base = getBasePrefix();
+  const relPath = window.location.pathname.startsWith(base)
+    ? window.location.pathname.slice(base.length)
+    : window.location.pathname.replace(/^\//, '');
+  const pathMatch = relPath.match(/^p\/([^/?#]+)/);
   if (pathMatch?.[1]) {
     return decodeURIComponent(pathMatch[1]);
   }
@@ -48,8 +57,9 @@ export function getShareSlugFromLocation(): string | null {
 
 export function clearShareSlugFromUrl(): void {
   if (typeof window === 'undefined') return;
-  if (window.location.pathname.startsWith('/p/') || window.location.search.includes('p=')) {
-    window.history.replaceState({}, '', '/');
+  const base = getBasePrefix();
+  if (window.location.pathname.includes('/p/') || window.location.search.includes('p=')) {
+    window.history.replaceState({}, '', base);
   }
 }
 

@@ -43,14 +43,23 @@ function getInitialDisplayName(): string {
   return DEFAULT_NAMES[Math.floor(Math.random() * DEFAULT_NAMES.length)];
 }
 
+function getBasePrefix(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  return base.endsWith('/') ? base : `${base}/`;
+}
+
 export function buildRoomUrl(roomId: string): string {
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  return `${origin}/room/${encodeURIComponent(roomId)}`;
+  return `${origin}${getBasePrefix()}room/${encodeURIComponent(roomId)}`;
 }
 
 export function getRoomIdFromLocation(): string | null {
   if (typeof window === 'undefined') return null;
-  const match = window.location.pathname.match(/^\/room\/([^/?#]+)/);
+  const base = getBasePrefix();
+  const relPath = window.location.pathname.startsWith(base)
+    ? window.location.pathname.slice(base.length)
+    : window.location.pathname.replace(/^\//, '');
+  const match = relPath.match(/^room\/([^/?#]+)/);
   if (match?.[1]) return decodeURIComponent(match[1]);
   const params = new URLSearchParams(window.location.search);
   const q = params.get('room');
@@ -59,8 +68,9 @@ export function getRoomIdFromLocation(): string | null {
 
 export function clearRoomIdFromUrl(): void {
   if (typeof window === 'undefined') return;
-  if (window.location.pathname.startsWith('/room/') || window.location.search.includes('room=')) {
-    window.history.replaceState({}, '', '/');
+  const base = getBasePrefix();
+  if (window.location.pathname.includes('/room/') || window.location.search.includes('room=')) {
+    window.history.replaceState({}, '', base);
   }
 }
 
