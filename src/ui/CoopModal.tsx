@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Users,
@@ -9,9 +9,25 @@ import {
   AlertCircle,
   Link2,
   Crown,
+  LogIn,
+  Hash,
 } from 'lucide-react';
 import { buildRoomUrl, useCoopStore } from '../store/useCoopStore';
 import { snapshotLiveClusters, usePuzzleStore } from '../store/usePuzzleStore';
+
+/**
+ * Extracts a clean room code whether the user typed `abcd-1234`, `#abcd-1234`,
+ * or pasted a full invite URL like `https://example.com/room/abcd-1234`.
+ */
+function parseRoomCodeInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const urlMatch = trimmed.match(/\/room\/([^/?#]+)/i);
+  if (urlMatch?.[1]) return decodeURIComponent(urlMatch[1]).trim();
+  const queryMatch = trimmed.match(/[?&]room=([^&#]+)/i);
+  if (queryMatch?.[1]) return decodeURIComponent(queryMatch[1]).trim();
+  return trimmed.replace(/^#/, '').trim();
+}
 
 export const CoopModal: React.FC = () => {
   const {
@@ -26,14 +42,26 @@ export const CoopModal: React.FC = () => {
     players,
     error,
     createRoomFromActivePuzzle,
+    joinRoom,
     leaveRoom,
   } = useCoopStore();
 
-  const { config, imageBlob, clusters, elapsedSeconds } = usePuzzleStore();
+  const { config, imageBlob, clusters, elapsedSeconds, view } = usePuzzleStore();
+  const canHost = view === 'playing' && Boolean(config && imageBlob);
 
-  const [creating, setCreating] = useState(false);
+  const [tab, setTab] = useState<'host' | 'join'>(canHost ? 'host' : 'join');
+  const [roomCodeInput, setRoomCodeInput] = useState('');
+  const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  useEffect(() => {
+    if (coopModalOpen) {
+      setTab(canHost ? 'host' : 'join');
+      setLocalError(null);
+    }
+  }, [coopModalOpen, canHost]);
 
   if (!coopModalOpen) return null;
 
@@ -41,7 +69,7 @@ export const CoopModal: React.FC = () => {
 
   const handleStartRoom = async () => {
     if (!config || !imageBlob) return;
-    setCreating(true);
+    setBusy(true);
     setLocalError(null);
     try {
       const liveClusters = snapshotLiveClusters(clusters);
@@ -54,16 +82,40 @@ export const CoopModal: React.FC = () => {
     } catch (err) {
       setLocalError(err instanceof Error ? err.message : 'Failed to create co-op room.');
     } finally {
-      setCreating(false);
+      setBusy(false);
     }
   };
 
-  const handleCopy = async () => {
-    if (!inviteUrl) return;
+  const handleJoinRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsedCode = parseRoomCodeInput(roomCodeInput);
+    if (!parsedCode) {
+      setLocalError('Please enter a room code or paste an invite link.');
+      return;
+    }
+    setBusy(true);
+    setLocalError(null);
     try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      await joinRoom(parsedCode, displayName.trim() || 'Guest');
+      setRoomCodeInput('');
+      closeCoopModal();
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Failed to join co-op room.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyText = async (text: string, which: 'link' | 'code') => {
+    try {
+      await navigator.clipboard.writeText(text);
+      if (which === 'link') {
+        setCopiedLink(true);
+        window.setTimeout(() => setCopiedLink(false), 2000);
+      } else {
+        setCopiedCode(true);
+        window.setTimeout(() => setCopiedCode(false), 2000);
+      }
     } catch {
       // ignore
     }
@@ -90,7 +142,11 @@ export const CoopModal: React.FC = () => {
           <div>
             <h2 className="text-lg font-bold text-stone-100">Co-op Tabletop Room</h2>
             <p className="text-xs text-stone-400">
-              Assemble this 3D puzzle live with friends on the same table
+              {status === 'connected'
+                ? 'Live puzzle table active with teammates'
+                : canHost
+                ? 'Host this table or join a friend by room code'
+                : 'Enter a room code to join a friend’s live 3D table'}
             </p>
           </div>
         </div>
@@ -104,15 +160,25 @@ export const CoopModal: React.FC = () => {
 
         {status === 'connected' && roomId && inviteUrl ? (
           <div className="space-y-4">
-            {/* Live status & Invite Link */}
-            <div className="rounded-2xl bg-stone-950/80 border border-emerald-500/35 p-3.5 space-y-2.5">
+            {/* Live Room Code & Invite Link */}
+            <div className="rounded-2xl bg-stone-950/80 border border-emerald-500/35 p-3.5 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-300">
                   <Radio className="w-3.5 h-3.5 animate-pulse" />
-                  Live Room #{roomId}
+                  Live Room
                 </span>
-                <span className="text-stone-400">Press P to ping table</span>
+                <button
+                  type="button"
+                  onClick={() => void copyText(roomId, 'code')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-200 font-mono font-bold text-xs transition cursor-pointer"
+                  title="Copy room code"
+                >
+                  <Hash className="w-3 h-3" />
+                  {roomId}
+                  {copiedCode ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                </button>
               </div>
+
               <div className="flex items-center gap-2 p-1.5 rounded-xl bg-stone-900 border border-stone-800">
                 <Link2 className="w-4 h-4 text-stone-400 ml-1 shrink-0" />
                 <input
@@ -123,11 +189,11 @@ export const CoopModal: React.FC = () => {
                 />
                 <button
                   type="button"
-                  onClick={() => void handleCopy()}
+                  onClick={() => void copyText(inviteUrl, 'link')}
                   className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-semibold text-xs flex items-center gap-1.5 transition cursor-pointer shrink-0"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copied ? 'Copied!' : 'Copy Invite'}
+                  {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedLink ? 'Copied!' : 'Copy Link'}
                 </button>
               </div>
             </div>
@@ -182,12 +248,47 @@ export const CoopModal: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-4">
+            {/* Switch between Host & Join when already in a puzzle */}
+            {canHost && (
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-stone-950/80 border border-stone-800 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('host');
+                    setLocalError(null);
+                  }}
+                  className={`py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                    tab === 'host'
+                      ? 'bg-emerald-500 text-stone-950 font-semibold'
+                      : 'text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  Host This Table
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('join');
+                    setLocalError(null);
+                  }}
+                  className={`py-1.5 rounded-lg font-medium transition cursor-pointer ${
+                    tab === 'join'
+                      ? 'bg-emerald-500 text-stone-950 font-semibold'
+                      : 'text-stone-400 hover:text-stone-200'
+                  }`}
+                >
+                  Join by Code
+                </button>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-medium text-stone-400 mb-1.5">
-                Your Tabletop Display Name
+                Your Display Name
               </label>
               <input
                 type="text"
+                maxLength={24}
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Cozy Fox"
@@ -195,21 +296,54 @@ export const CoopModal: React.FC = () => {
               />
             </div>
 
-            <div className="rounded-2xl bg-stone-950/60 border border-stone-800 p-3.5 text-xs text-stone-400 space-y-1.5">
-              <p>• Friends see your 3D cursor, nametag, and live piece movements.</p>
-              <p>• Piece locks prevent two players from colliding on the same piece.</p>
-              <p>• Snaps and merges synchronize instantly for everyone.</p>
-            </div>
+            {tab === 'join' || !canHost ? (
+              <form onSubmit={handleJoinRoom} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-stone-400 mb-1.5">
+                    Room Code or Invite Link
+                  </label>
+                  <div className="relative">
+                    <Hash className="w-4 h-4 text-stone-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      value={roomCodeInput}
+                      onChange={(e) => setRoomCodeInput(e.target.value)}
+                      placeholder="e.g. a4f9-7k2x"
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-stone-950/80 border border-stone-700/80 text-sm font-mono text-stone-100 focus:outline-none focus:border-emerald-400"
+                    />
+                  </div>
+                </div>
 
-            <button
-              type="button"
-              disabled={creating || !config || !imageBlob}
-              onClick={() => void handleStartRoom()}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition cursor-pointer"
-            >
-              <Users className="w-4 h-4" />
-              {creating ? 'Opening Co-op Table...' : 'Start Live Co-op Room'}
-            </button>
+                <button
+                  type="submit"
+                  disabled={busy || !roomCodeInput.trim()}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4" />
+                  {busy ? 'Joining Table...' : 'Join Co-op Table'}
+                </button>
+              </form>
+            ) : (
+              <>
+                <div className="rounded-2xl bg-stone-950/60 border border-stone-800 p-3.5 text-xs text-stone-400 space-y-1.5">
+                  <p>• Share your room code or invite link so friends can jump right in.</p>
+                  <p>• Piece locks prevent two players from grabbing the same piece.</p>
+                  <p>• Snaps, clusters, and pings synchronize live for everyone.</p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleStartRoom()}
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-50 text-stone-950 font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/50 transition cursor-pointer"
+                >
+                  <Users className="w-4 h-4" />
+                  {busy ? 'Opening Co-op Table...' : 'Start Live Co-op Room'}
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>

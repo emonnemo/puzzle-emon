@@ -13,6 +13,7 @@ import {
   Cloud,
   LogOut,
   User as UserIcon,
+  Users,
 } from 'lucide-react';
 import {
   ASPECT_RATIO_PRESETS,
@@ -27,6 +28,7 @@ import {
 } from '../engine/imageProcessor';
 import { usePuzzleStore } from '../store/usePuzzleStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { useCoopStore } from '../store/useCoopStore';
 import { CropperStep } from './CropperStep';
 
 const RATIO_ORDER: AspectRatioId[] = ['50:70', '70:50', '50:50', '30:90'];
@@ -47,6 +49,7 @@ export const SetupWizard: React.FC = () => {
     deleteSavedPuzzle,
   } = usePuzzleStore();
   const { user, openAuthModal, signOut } = useAuthStore();
+  const openCoopModal = useCoopStore((s) => s.openCoopModal);
 
   const [rawImageSrc, setRawImageSrc] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -147,7 +150,7 @@ export const SetupWizard: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
             {rawImageSrc && (
               <button
                 type="button"
@@ -161,6 +164,15 @@ export const SetupWizard: React.FC = () => {
                 Change Photo
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={openCoopModal}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-xs sm:text-sm font-semibold text-emerald-200 border border-emerald-500/35 transition cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-emerald-400" />
+              Join Room
+            </button>
 
             {user ? (
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stone-900/90 border border-emerald-500/35 text-xs">
