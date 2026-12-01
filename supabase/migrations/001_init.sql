@@ -39,7 +39,12 @@ create table if not exists public.puzzle_sessions (
 
 create index if not exists idx_sessions_user_updated on public.puzzle_sessions (user_id, updated_at desc);
 
--- 3. Enable Row-Level Security
+-- 3. Explicit Role Grants + Row-Level Security
+grant usage on schema public to anon, authenticated;
+grant select on public.puzzles to anon;
+grant select, insert, update, delete on public.puzzles to authenticated;
+grant select, insert, update, delete on public.puzzle_sessions to authenticated;
+
 alter table public.puzzles enable row level security;
 alter table public.puzzle_sessions enable row level security;
 

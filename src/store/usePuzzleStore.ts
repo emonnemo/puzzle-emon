@@ -86,6 +86,7 @@ interface PuzzleStore {
   showWinModal: boolean;
   shareModalOpen: boolean;
   cloudSyncStatus: CloudSyncStatus;
+  cloudSyncError: string | null;
   isSyncingLocalToCloud: boolean;
   surface: TableSurfaceId;
   showGhost: boolean;
@@ -218,6 +219,7 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
   showWinModal: false,
   shareModalOpen: false,
   cloudSyncStatus: 'idle',
+  cloudSyncError: null,
   isSyncingLocalToCloud: false,
   surface: 'oak',
   showGhost: false,
@@ -815,7 +817,7 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
     if (!user || cloudSyncInFlight) return;
 
     cloudSyncInFlight = true;
-    set({ cloudSyncStatus: 'syncing' });
+    set({ cloudSyncStatus: 'syncing', cloudSyncError: null });
     try {
       const { cloudPuzzleId, shareSlug } = await syncSessionToCloud({
         userId: user.id,
@@ -835,17 +837,19 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
             cloudPuzzleId,
             shareSlug,
           };
-          set({ config: updatedConfig, cloudSyncStatus: 'synced' });
+          set({ config: updatedConfig, cloudSyncStatus: 'synced', cloudSyncError: null });
           await savePuzzleLocal({
             ...record,
             config: updatedConfig,
           }).catch(() => {});
         } else {
-          set({ cloudSyncStatus: 'synced' });
+          set({ cloudSyncStatus: 'synced', cloudSyncError: null });
         }
       }
-    } catch {
-      set({ cloudSyncStatus: 'error' });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[Puzzle Emon Cloud Sync Error]', msg, err);
+      set({ cloudSyncStatus: 'error', cloudSyncError: msg });
     } finally {
       cloudSyncInFlight = false;
     }

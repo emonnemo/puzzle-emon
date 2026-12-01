@@ -55,6 +55,7 @@ export const GameHUD: React.FC = () => {
   const showReference = usePuzzleStore((s) => s.showReference);
   const muted = usePuzzleStore((s) => s.muted);
   const cloudSyncStatus = usePuzzleStore((s) => s.cloudSyncStatus);
+  const cloudSyncError = usePuzzleStore((s) => s.cloudSyncError);
   const progressPct = usePuzzleStore(selectProgressPct);
   const user = useAuthStore((s) => s.user);
   const coopStatus = useCoopStore((s) => s.status);
@@ -74,6 +75,7 @@ export const GameHUD: React.FC = () => {
   const persistCurrentState = usePuzzleStore((s) => s.persistCurrentState);
 
   const [showControls, setShowControls] = useState(false);
+  const [showSyncDetails, setShowSyncDetails] = useState(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -202,12 +204,24 @@ export const GameHUD: React.FC = () => {
             </button>
 
             {user && (
-              <div
-                className="hidden lg:flex items-center gap-1 px-1.5 text-[11px] text-stone-400"
-                title={`Cloud save status: ${cloudSyncStatus}`}
+              <button
+                type="button"
+                onClick={() => {
+                  if (cloudSyncStatus === 'error') {
+                    setShowSyncDetails((v) => !v);
+                  } else {
+                    void persistCurrentState();
+                  }
+                }}
+                className="flex items-center gap-1 p-1.5 rounded-xl hover:bg-stone-800 text-[11px] text-stone-400 transition cursor-pointer"
+                title={
+                  cloudSyncError
+                    ? `Cloud sync error: ${cloudSyncError} (click for details)`
+                    : `Cloud save status: ${cloudSyncStatus} (click to sync now)`
+                }
               >
                 <Cloud
-                  className={`w-3.5 h-3.5 ${
+                  className={`w-4 h-4 ${
                     cloudSyncStatus === 'synced'
                       ? 'text-emerald-400'
                       : cloudSyncStatus === 'syncing'
@@ -217,7 +231,7 @@ export const GameHUD: React.FC = () => {
                       : 'text-stone-500'
                   }`}
                 />
-              </div>
+              </button>
             )}
 
             <button
@@ -277,6 +291,35 @@ export const GameHUD: React.FC = () => {
         <div className="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 rounded-full bg-amber-500/90 text-stone-950 px-4 py-1.5 text-xs font-bold shadow-lg animate-pulse whitespace-nowrap">
           <Sparkles className="w-3.5 h-3.5" />
           Pouring pieces onto the table...
+        </div>
+      )}
+
+      {/* Cloud Sync Error Popover */}
+      {showSyncDetails && cloudSyncError && (
+        <div className="fixed top-20 right-3 sm:right-4 z-40 w-[calc(100vw-24px)] max-w-sm rounded-2xl bg-red-950/95 backdrop-blur-md border border-red-500/45 p-4 text-xs text-red-100 shadow-2xl space-y-2.5">
+          <div className="font-semibold flex items-center justify-between">
+            <span>Cloud Sync Error</span>
+            <button
+              type="button"
+              onClick={() => setShowSyncDetails(false)}
+              className="text-red-300 hover:text-white cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="font-mono text-[11px] bg-black/30 rounded-xl p-2.5 break-words text-red-200">
+            {cloudSyncError}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setShowSyncDetails(false);
+              void persistCurrentState();
+            }}
+            className="w-full py-2 rounded-xl bg-red-500 hover:bg-red-400 text-stone-950 font-bold text-xs transition cursor-pointer"
+          >
+            Retry Sync
+          </button>
         </div>
       )}
 
