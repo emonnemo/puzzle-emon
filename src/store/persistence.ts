@@ -44,6 +44,11 @@ export async function deletePuzzleLocal(id: string): Promise<void> {
   await db.delete('puzzles', id);
 }
 
+export async function getAllLocalPuzzleRecords(): Promise<SavedPuzzleRecord[]> {
+  const db = await getDb();
+  return db.getAllFromIndex('puzzles', 'by-updated');
+}
+
 export async function listSavedPuzzles(): Promise<SavedPuzzleSummary[]> {
   const db = await getDb();
   const all = await db.getAllFromIndex('puzzles', 'by-updated');

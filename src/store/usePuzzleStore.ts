@@ -25,6 +25,7 @@ import {
 import { soundEngine } from '../engine/audio';
 import {
   deletePuzzleLocal,
+  getAllLocalPuzzleRecords,
   listSavedPuzzles,
   loadPuzzleLocal,
   savePuzzleLocal,
@@ -59,6 +60,7 @@ export interface SnapPulseEvent {
 export type CloudSyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 let cloudSyncInFlight = false;
+let bulkSyncInFlight = false;
 
 interface PuzzleStore {
   view: 'home' | 'playing';
@@ -84,6 +86,7 @@ interface PuzzleStore {
   showWinModal: boolean;
   shareModalOpen: boolean;
   cloudSyncStatus: CloudSyncStatus;
+  isSyncingLocalToCloud: boolean;
   surface: TableSurfaceId;
   showGhost: boolean;
   showReference: boolean;
@@ -92,6 +95,7 @@ interface PuzzleStore {
   savedPuzzles: SavedPuzzleSummary[];
 
   refreshSavedPuzzles: () => Promise<void>;
+  syncAllLocalPuzzlesToCloud: () => Promise<void>;
   startNewPuzzle: (params: {
     title: string;
     aspectRatioId: AspectRatioId;
@@ -214,6 +218,7 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
   showWinModal: false,
   shareModalOpen: false,
   cloudSyncStatus: 'idle',
+  isSyncingLocalToCloud: false,
   surface: 'oak',
   showGhost: false,
   showReference: typeof window !== 'undefined' ? window.innerWidth >= 640 : true,
@@ -265,6 +270,64 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
       set({ savedPuzzles: merged });
     } catch {
       // IndexedDB or cloud unavailable
+    }
+  },
+
+  syncAllLocalPuzzlesToCloud: async () => {
+    const user = useAuthStore.getState().user;
+    if (!user || bulkSyncInFlight) return;
+
+    bulkSyncInFlight = true;
+    set({ isSyncingLocalToCloud: true });
+
+    try {
+      const localRecords = await getAllLocalPuzzleRecords();
+      const unsynced = localRecords.filter((rec) => !rec.config.cloudPuzzleId);
+
+      for (const rec of unsynced) {
+        // Re-check auth in case user signed out mid-loop
+        const activeUser = useAuthStore.getState().user;
+        if (!activeUser || activeUser.id !== user.id) break;
+
+        try {
+          const { cloudPuzzleId, shareSlug } = await syncSessionToCloud({
+            userId: user.id,
+            config: rec.config,
+            imageBlob: rec.imageBlob,
+            clusters: rec.clusters,
+            elapsedSeconds: rec.elapsedSeconds,
+            surface: rec.surface || 'oak',
+            completed: rec.completed,
+          });
+
+          const updatedConfig: PuzzleConfig = {
+            ...rec.config,
+            cloudPuzzleId,
+            shareSlug,
+          };
+
+          await savePuzzleLocal({
+            ...rec,
+            config: updatedConfig,
+          });
+
+          // If this puzzle is currently open in the active session, attach its cloud IDs
+          const current = get();
+          if (current.config && current.config.id === rec.id && !current.config.cloudPuzzleId) {
+            set({
+              config: { ...current.config, cloudPuzzleId, shareSlug },
+              cloudSyncStatus: 'synced',
+            });
+          }
+        } catch {
+          // Continue syncing remaining puzzles if one fails
+        }
+      }
+
+      await get().refreshSavedPuzzles();
+    } finally {
+      bulkSyncInFlight = false;
+      set({ isSyncingLocalToCloud: false });
     }
   },
 

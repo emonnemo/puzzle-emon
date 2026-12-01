@@ -16,7 +16,9 @@ import { CoopRoomLoader } from './ui/CoopRoomLoader';
 
 export const App: React.FC = () => {
   const view = usePuzzleStore((s) => s.view);
+  const syncAllLocalPuzzlesToCloud = usePuzzleStore((s) => s.syncAllLocalPuzzlesToCloud);
   const initAuth = useAuthStore((s) => s.initAuth);
+  const userId = useAuthStore((s) => s.user?.id);
   const [incomingShareSlug, setIncomingShareSlug] = useState<string | null>(() =>
     getShareSlugFromLocation()
   );
@@ -27,6 +29,13 @@ export const App: React.FC = () => {
   useEffect(() => {
     return initAuth();
   }, [initAuth]);
+
+  // Automatically sync any local-only puzzles into the user's cloud account upon sign-in
+  useEffect(() => {
+    if (userId) {
+      void syncAllLocalPuzzlesToCloud();
+    }
+  }, [userId, syncAllLocalPuzzlesToCloud]);
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-stone-950">

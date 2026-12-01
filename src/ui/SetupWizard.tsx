@@ -43,6 +43,7 @@ function formatTime(totalSeconds: number): string {
 export const SetupWizard: React.FC = () => {
   const {
     savedPuzzles,
+    isSyncingLocalToCloud,
     refreshSavedPuzzles,
     startNewPuzzle,
     resumeSavedPuzzle,
@@ -291,7 +292,13 @@ export const SetupWizard: React.FC = () => {
                   Your Table ({savedPuzzles.length})
                 </h3>
                 <span className="text-xs text-stone-500">
-                  {user ? 'Local + Cloud Synced' : 'Saved locally'}
+                  {isSyncingLocalToCloud ? (
+                    <span className="text-amber-300 animate-pulse">Syncing local puzzles...</span>
+                  ) : user ? (
+                    'Local + Cloud Synced'
+                  ) : (
+                    'Saved locally'
+                  )}
                 </span>
               </div>
 
