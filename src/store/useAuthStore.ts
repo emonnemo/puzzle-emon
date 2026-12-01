@@ -14,6 +14,12 @@ interface AuthResult {
   message?: string;
 }
 
+function getAuthRedirectUrl(): string {
+  if (typeof window === 'undefined') return '';
+  const base = import.meta.env.BASE_URL || '/';
+  return `${window.location.origin}${base.endsWith('/') ? base : `${base}/`}`;
+}
+
 interface AuthStore {
   user: AuthUser | null;
   initialized: boolean;
@@ -158,7 +164,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
     const supabase = getSupabaseClient();
     if (!supabase) return { error: 'Backend is not configured yet.' };
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: getAuthRedirectUrl() },
+    });
     if (error) return { error: error.message };
     if (data.user && !data.session) {
       return { message: 'Check your inbox to confirm your email address.' };
@@ -171,7 +181,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     if (!supabase) return { error: 'Magic link is only available with Supabase.' };
     const { error } = await supabase.auth.signInWithOtp({
       email,
-      options: { emailRedirectTo: window.location.origin },
+      options: { emailRedirectTo: getAuthRedirectUrl() },
     });
     if (error) return { error: error.message };
     return { message: 'Magic sign-in link sent! Check your email inbox.' };
@@ -182,7 +192,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     if (!supabase) return { error: 'Google OAuth is only available with Supabase.' };
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: window.location.origin },
+      options: { redirectTo: getAuthRedirectUrl() },
     });
     if (error) return { error: error.message };
     return {};
