@@ -157,6 +157,30 @@ function generateShareSlug(title: string): string {
   return base ? `${base}-${rand}` : `puzzle-${rand}`;
 }
 
+async function serveIndexHtml(res: ServerResponse): Promise<boolean> {
+  try {
+    let html = await fs.readFile(path.join(DIST_DIR, 'index.html'), 'utf8');
+    const runtimeConfig = {
+      VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || '',
+      VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || '',
+    };
+    if (runtimeConfig.VITE_SUPABASE_URL && runtimeConfig.VITE_SUPABASE_ANON_KEY) {
+      const script = `<script>window.__APP_CONFIG__=${JSON.stringify(runtimeConfig).replace(/</g, '\\u003c')};</script>`;
+      html = html.replace('</head>', `${script}</head>`);
+    }
+    const buf = Buffer.from(html, 'utf8');
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': buf.length,
+      'Cache-Control': 'no-cache',
+    });
+    res.end(buf);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function serveFile(res: ServerResponse, filePath: string, cacheControl: string): Promise<boolean> {
   try {
     const stat = await fs.stat(filePath);
@@ -570,7 +594,11 @@ async function main() {
       // 4. Static Frontend SPA (`dist/`)
       if (method === 'GET' || method === 'HEAD') {
         const safeRel = path.normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
-        const candidate = path.join(DIST_DIR, safeRel === '/' ? 'index.html' : safeRel);
+        if (safeRel === '/' || safeRel === 'index.html') {
+          const servedRoot = await serveIndexHtml(res);
+          if (servedRoot) return;
+        }
+        const candidate = path.join(DIST_DIR, safeRel);
 
         const isImmutableAsset = pathname.startsWith('/assets/');
         const served = await serveFile(
@@ -581,7 +609,7 @@ async function main() {
         if (served) return;
 
         // SPA fallback for `/p/:slug`, `/room/:id`, etc.
-        const servedIndex = await serveFile(res, path.join(DIST_DIR, 'index.html'), 'no-cache');
+        const servedIndex = await serveIndexHtml(res);
         if (servedIndex) return;
       }
 

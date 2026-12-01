@@ -1,7 +1,20 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+declare global {
+  interface Window {
+    __APP_CONFIG__?: {
+      VITE_SUPABASE_URL?: string;
+      VITE_SUPABASE_ANON_KEY?: string;
+    };
+  }
+}
+
+const runtimeCfg = typeof window !== 'undefined' ? window.__APP_CONFIG__ : undefined;
+const supabaseUrl =
+  (runtimeCfg?.VITE_SUPABASE_URL || (import.meta.env.VITE_SUPABASE_URL as string | undefined))?.trim();
+const supabaseAnonKey =
+  (runtimeCfg?.VITE_SUPABASE_ANON_KEY ||
+    (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined))?.trim();
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
