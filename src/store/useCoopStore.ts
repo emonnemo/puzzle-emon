@@ -353,15 +353,19 @@ export const useCoopStore = create<CoopStore>((set, get) => {
       const ws = new WebSocket(wsUrl);
       activeSocket = ws;
 
-      // Allow extra time for Render/free-tier WebSocket servers waking from cold sleep
-      const timeoutMs = import.meta.env.VITE_COOP_WS_URL ? 45_000 : 8_000;
+      // Allow extra time for Cloud Run / Render cold starts
+      const timeoutMs = import.meta.env.VITE_COOP_WS_URL
+        ? 45_000
+        : import.meta.env.DEV
+        ? 8_000
+        : 20_000;
       const timeout = window.setTimeout(() => {
         if (!settled) {
           ws.close();
           const err = new Error(
-            import.meta.env.VITE_COOP_WS_URL
-              ? 'Co-op server took too long to respond. Try again in a few seconds.'
-              : 'Could not reach the Co-op server. Make sure `npm run dev:coop` is running.'
+            import.meta.env.DEV
+              ? 'Could not reach the Co-op server. Make sure `npm run dev:coop` is running.'
+              : 'Co-op server took too long to respond. Try again in a few seconds.'
           );
           set({ status: 'error', error: err.message });
           resolver.reject(err);

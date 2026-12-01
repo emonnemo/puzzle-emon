@@ -4,7 +4,33 @@ A tactile 3D physics jigsaw puzzle web game built with React, TypeScript, Three.
 
 ---
 
-## Self-Hosting with Docker + PostgreSQL (Recommended)
+## Deploy to GCP Cloud Run (Singapore — Single Container, Auto HTTPS + Co-op)
+
+One Cloud Run container serves both the 3D frontend **and** real-time Co-op WebSockets (`/ws-coop`) over automatic HTTPS (`https://puzzle-emon-xxx.asia-southeast1.run.app`), scaling to zero when idle and waking in ~2 seconds.
+
+### Option A: One-Command Deploy from Your Terminal
+Make sure [Google Cloud CLI (`gcloud`)](https://cloud.google.com/sdk/docs/install) is installed and logged in (`gcloud auth login`):
+```bash
+./scripts/deploy-cloudrun.sh YOUR_GCP_PROJECT_ID asia-southeast1
+```
+*(Uses `--max-instances=1` and `--timeout=3600` so all friends joining a room code land on the same live Co-op instance for up to 60 minutes per connection, and `--min-instances=0` to stay on the free tier.)*
+
+### Option B: Auto-Deploy on Push via GitHub Actions
+1. In GCP Console → **IAM & Admin → Service Accounts**, create a service account with roles:
+   - `Cloud Run Admin`
+   - `Cloud Build Editor`
+   - `Artifact Registry Administrator`
+   - `Service Account User`
+   - `Storage Admin` *(for Cloud Build source upload)*
+2. Create a JSON key for that service account.
+3. In your GitHub repo **Settings → Secrets and variables → Actions**:
+   - **Variables**: add `GCP_PROJECT_ID` = your GCP project ID *(optional: `GCP_REGION` = `asia-southeast1`)*
+   - **Secrets**: add `GCP_SA_KEY` = paste the service account JSON key
+4. Push to `main` (or trigger **Deploy to GCP Cloud Run** in the **Actions** tab).
+
+---
+
+## Self-Hosting with Docker + PostgreSQL
 
 Everything — the built frontend, REST API, authentication, PostgreSQL database, persistent image storage, and real-time Co-op WebSocket server — runs cleanly in two containers on a single port (`8080`).
 
