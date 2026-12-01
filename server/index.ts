@@ -162,7 +162,11 @@ async function serveIndexHtml(res: ServerResponse): Promise<boolean> {
     let html = await fs.readFile(path.join(DIST_DIR, 'index.html'), 'utf8');
     const runtimeConfig = {
       VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL || '',
-      VITE_SUPABASE_ANON_KEY: process.env.VITE_SUPABASE_ANON_KEY || '',
+      VITE_SUPABASE_ANON_KEY:
+        process.env.VITE_SUPABASE_ANON_KEY ||
+        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+        process.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY ||
+        '',
     };
     if (runtimeConfig.VITE_SUPABASE_URL && runtimeConfig.VITE_SUPABASE_ANON_KEY) {
       const script = `<script>window.__APP_CONFIG__=${JSON.stringify(runtimeConfig).replace(/</g, '\\u003c')};</script>`;

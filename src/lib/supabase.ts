@@ -13,8 +13,12 @@ const runtimeCfg = typeof window !== 'undefined' ? window.__APP_CONFIG__ : undef
 const supabaseUrl =
   (runtimeCfg?.VITE_SUPABASE_URL || (import.meta.env.VITE_SUPABASE_URL as string | undefined))?.trim();
 const supabaseAnonKey =
-  (runtimeCfg?.VITE_SUPABASE_ANON_KEY ||
-    (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined))?.trim();
+  (
+    runtimeCfg?.VITE_SUPABASE_ANON_KEY ||
+    (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+    (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ||
+    (import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY as string | undefined)
+  )?.trim();
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
