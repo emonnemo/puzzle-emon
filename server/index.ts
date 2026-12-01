@@ -594,7 +594,7 @@ async function main() {
       // 4. Static Frontend SPA (`dist/`)
       if (method === 'GET' || method === 'HEAD') {
         const safeRel = path.normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, '');
-        if (safeRel === '/' || safeRel === 'index.html') {
+        if (safeRel === '/' || safeRel === '/index.html' || safeRel === 'index.html') {
           const servedRoot = await serveIndexHtml(res);
           if (servedRoot) return;
         }

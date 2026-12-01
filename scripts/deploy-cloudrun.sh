@@ -33,4 +33,4 @@ gcloud run deploy "$SERVICE_NAME" \
   --concurrency 80 \
   --timeout 3600 \
   --session-affinity \
-  --set-env-vars "NODE_ENV=production"
+  --update-env-vars "NODE_ENV=production"
