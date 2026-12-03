@@ -354,6 +354,7 @@ async function main() {
             title: string;
             aspectRatioId: string;
             difficulty: string;
+            cutStyle: string;
             cols: number;
             rows: number;
             seed: number;
@@ -382,10 +383,10 @@ async function main() {
             `
             insert into puzzles (
               creator_id, share_slug, title, image_filename,
-              aspect_ratio_id, difficulty, cols, rows, seed,
+              aspect_ratio_id, difficulty, cut_style, cols, rows, seed,
               rotation_enabled, face_down_scramble, is_public
             )
-            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true)
+            values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, true)
             returning id, share_slug
             `,
             [
@@ -395,6 +396,7 @@ async function main() {
               filename,
               body.aspectRatioId,
               body.difficulty,
+              body.cutStyle ?? 'classic',
               body.cols,
               body.rows,
               body.seed,
@@ -417,7 +419,7 @@ async function main() {
           const shareSlug = decodeURIComponent(pathname.slice('/api/puzzles/'.length));
           const found = await pool.query(
             `
-            select id, share_slug, title, image_filename, aspect_ratio_id, difficulty,
+            select id, share_slug, title, image_filename, aspect_ratio_id, difficulty, cut_style,
                    cols, rows, seed, rotation_enabled, face_down_scramble, created_at
             from puzzles
             where share_slug = $1 and is_public = true
@@ -436,6 +438,7 @@ async function main() {
             title: p.title,
             aspectRatioId: p.aspect_ratio_id,
             difficulty: p.difficulty,
+            cutStyle: p.cut_style ?? 'classic',
             cols: p.cols,
             rows: p.rows,
             seed: Number(p.seed),
@@ -503,7 +506,7 @@ async function main() {
                 s.puzzle_id, s.cluster_state, s.elapsed_seconds, s.progress_pct,
                 s.surface, s.completed, s.updated_at,
                 p.share_slug, p.title, p.image_filename, p.aspect_ratio_id,
-                p.difficulty, p.cols, p.rows, p.seed, p.rotation_enabled,
+                p.difficulty, p.cut_style, p.cols, p.rows, p.seed, p.rotation_enabled,
                 p.face_down_scramble, p.created_at
               from puzzle_sessions s
               join puzzles p on p.id = s.puzzle_id
@@ -524,6 +527,7 @@ async function main() {
                 title: r.title,
                 aspectRatioId: r.aspect_ratio_id,
                 difficulty: r.difficulty,
+                cutStyle: r.cut_style ?? 'classic',
                 cols: r.cols,
                 rows: r.rows,
                 seed: Number(r.seed),

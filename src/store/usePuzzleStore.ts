@@ -4,6 +4,7 @@ import {
   ASPECT_RATIO_PRESETS,
   AspectRatioId,
   ClusterState,
+  CutStyle,
   DifficultyTier,
   PieceMeta,
   PuzzleConfig,
@@ -101,6 +102,7 @@ interface PuzzleStore {
     title: string;
     aspectRatioId: AspectRatioId;
     difficulty: DifficultyTier;
+    cutStyle: CutStyle;
     rotationEnabled: boolean;
     faceDownScramble: boolean;
     imageBlob: Blob;
@@ -337,6 +339,7 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
     title,
     aspectRatioId,
     difficulty,
+    cutStyle,
     rotationEnabled,
     faceDownScramble,
     imageBlob,
@@ -362,6 +365,7 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
       title: title.trim() || `${preset.label} Puzzle`,
       aspectRatioId,
       difficulty,
+      cutStyle,
       cols: grid.cols,
       rows: grid.rows,
       worldWidth: preset.worldWidth,
@@ -430,6 +434,7 @@ export const usePuzzleStore = create<PuzzleStore>((set, get) => ({
       title: payload.title,
       aspectRatioId: payload.aspectRatioId,
       difficulty: payload.difficulty,
+      cutStyle: payload.cutStyle ?? 'classic',
       cols: payload.cols,
       rows: payload.rows,
       worldWidth: preset.worldWidth,

@@ -18,6 +18,7 @@ import {
 import {
   ASPECT_RATIO_PRESETS,
   AspectRatioId,
+  CutStyle,
   DIFFICULTY_META,
   DifficultyTier,
 } from '../types/puzzle';
@@ -56,6 +57,7 @@ export const SetupWizard: React.FC = () => {
   const [title, setTitle] = useState('');
   const [aspectRatioId, setAspectRatioId] = useState<AspectRatioId>('50:70');
   const [difficulty, setDifficulty] = useState<DifficultyTier>('casual');
+  const [cutStyle, setCutStyle] = useState<CutStyle>('classic');
   const [rotationEnabled, setRotationEnabled] = useState(true);
   const [faceDownScramble, setFaceDownScramble] = useState(true);
   const [cropArea, setCropArea] = useState<CropAreaPixels | null>(null);
@@ -117,6 +119,7 @@ export const SetupWizard: React.FC = () => {
         title: title || 'Custom Photo Puzzle',
         aspectRatioId,
         difficulty,
+        cutStyle,
         rotationEnabled,
         faceDownScramble,
         imageBlob: processed.blob,
@@ -502,6 +505,42 @@ export const SetupWizard: React.FC = () => {
 
               {/* Tactile Physics Toggles */}
               <div className="flex flex-col gap-2.5 pt-1">
+                {/* Cut Style Selector */}
+                <div className="p-3 rounded-xl bg-stone-950/50 border border-stone-800">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-stone-400 mb-2">
+                    Cut Style
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCutStyle('classic')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        cutStyle === 'classic'
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-200 border'
+                          : 'bg-stone-900/70 border border-stone-700/60 text-stone-400 hover:border-stone-600'
+                      }`}
+                    >
+                      Classic
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCutStyle('random')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        cutStyle === 'random'
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-200 border'
+                          : 'bg-stone-900/70 border border-stone-700/60 text-stone-400 hover:border-stone-600'
+                      }`}
+                    >
+                      Random ✦
+                    </button>
+                  </div>
+                  <div className="text-[11px] text-stone-500 mt-1.5">
+                    {cutStyle === 'classic'
+                      ? 'Uniform traditional jigsaw shapes'
+                      : 'Varied tab sizes, positions &amp; shapes — more organic'}
+                  </div>
+                </div>
+
                 <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-stone-950/50 border border-stone-800 cursor-pointer">
                   <div className="flex items-center gap-2.5">
                     <RotateCw className="w-4 h-4 text-amber-400" />

@@ -2,6 +2,8 @@ export type AspectRatioId = '50:70' | '70:50' | '50:50' | '30:90';
 
 export type DifficultyTier = 'casual' | 'classic' | 'medium' | 'challenge';
 
+export type CutStyle = 'classic' | 'random';
+
 export type TableSurfaceId = 'oak' | 'felt' | 'marble';
 
 export interface AspectRatioPreset {
@@ -111,6 +113,7 @@ export interface PuzzleConfig {
   pieceHeight: number;
   pieceThickness: number;
   seed: number;
+  cutStyle: CutStyle;
   rotationEnabled: boolean;
   faceDownScramble: boolean;
   createdAt: number;
@@ -181,6 +184,7 @@ export interface SharedPuzzlePayload {
   cols: number;
   rows: number;
   seed: number;
+  cutStyle: CutStyle;
   rotationEnabled: boolean;
   faceDownScramble: boolean;
   imageUrl: string;

@@ -27,6 +27,7 @@ create table if not exists puzzles (
   image_filename text not null,
   aspect_ratio_id text not null check (aspect_ratio_id in ('50:70', '70:50', '50:50', '30:90')),
   difficulty text not null check (difficulty in ('casual', 'classic', 'medium', 'challenge')),
+  cut_style text not null default 'classic' check (cut_style in ('classic', 'random')),
   cols integer not null check (cols > 0 and cols <= 50),
   rows integer not null check (rows > 0 and rows <= 50),
   seed bigint not null,

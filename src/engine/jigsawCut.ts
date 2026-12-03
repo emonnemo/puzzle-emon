@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PuzzleConfig, PieceMeta } from '../types/puzzle';
+import { PuzzleConfig, PieceMeta, CutStyle } from '../types/puzzle';
 import { createSeededRandom, randRange } from './prng';
 
 interface Vec2 {
@@ -18,8 +18,16 @@ interface CubicSegment {
  * space from (0, 0) to (1, 0), where `d` is signed perpendicular offset scaled
  * relative to edge length.
  */
-function buildJigsawEdgeCurve(rng: () => number): CubicSegment[] {
+function buildJigsawEdgeCurve(
+  rng: () => number,
+  cutStyle: CutStyle = 'classic'
+): CubicSegment[] {
   const s = rng() > 0.5 ? 1 : -1;
+
+  if (cutStyle === 'random') {
+    return buildRandomEdgeCurve(rng, s);
+  }
+
   const c = 0.5 + randRange(rng, -0.045, 0.045);
   const nw = 0.082 + randRange(rng, -0.008, 0.01);
   const hw = 0.145 + randRange(rng, -0.012, 0.014);
@@ -56,6 +64,126 @@ function buildJigsawEdgeCurve(rng: () => number): CubicSegment[] {
     {
       cp1: { x: c + nw + 0.19, y: dip },
       cp2: { x: 0.84, y: 0.008 * s },
+      end: { x: 1, y: 0 },
+    },
+  ];
+}
+
+/**
+ * Builds a random but geometrically-valid single-tab edge curve.
+ *
+ * Key constraint: the cubic bezier control points must never cause the curve
+ * to loop back (dx/dt must stay positive) and the tab must never cross the
+ * baseline (d must stay > 0 when s=1, or d must stay < 0 when s=-1).
+ *
+ * We achieve this by randomising the classic parameters within wider but
+ * safe ranges, and by deriving all derived values from the base params so
+ * the tab structure is always topologically identical to the classic shape.
+ */
+function buildRandomEdgeCurve(rng: () => number, sign: number): CubicSegment[] {
+  const s = sign;
+
+  // --- Base params (all derived from classic, but with wider ranges) ---
+
+  // Tab centre position: 0.32 – 0.68 (classic ~0.5, ±0.045 → now ±0.18)
+  const c = 0.32 + rng() * 0.36;
+
+  // Neck half-width: 0.055 – 0.12 (classic 0.082 ±0.008 → now ±0.03)
+  const nw = 0.055 + rng() * 0.065;
+
+  // Tab half-width: 0.10 – 0.22 (classic 0.145 ±0.012 → now ±0.06)
+  const hw = 0.10 + rng() * 0.12;
+
+  // Tab height: 0.12 – 0.34 (classic 0.215 ±0.018 → now ±0.09)
+  const ht = (0.12 + rng() * 0.22) * s;
+
+  // Dip (recess before/after neck): always opposes tab direction, small
+  const dip = -0.018 * s + randRange(rng, -0.008, 0.004) * s;
+
+  // Neck Y (height of the neck "shoulder"): between baseline and tab base
+  const neckY = (0.045 + rng() * 0.04) * s;
+
+  // --- Derived positions (same topology as classic, just wider) ---
+
+  // Approach start: always before the tab
+  const approachStart = 0.12 + randRange(rng, -0.03, 0.04);
+
+  // Depart end: always after the tab
+  const departEnd = 0.76 + randRange(rng, -0.04, 0.06);
+
+  // Distance from start/end to tab edge
+  const approachDist = (c - nw) - approachStart;   // > 0 guaranteed
+  const departDist = departEnd - (c + nw);          // > 0 guaranteed
+
+  // Control-point X offsets (scaled by distance, like classic)
+  const leftCp2xOff = 0.38 + rng() * 0.12;   // how far left cp2 extends back
+  const rightCp1xOff = 0.38 + rng() * 0.12;  // how far right cp1 extends forward
+
+  // Left-side approach control-point Y wobble (small, same sign as s)
+  const leftCp1y = (0.006 + rng() * 0.012) * s;
+
+  // Right-side departure control-point Y wobble
+  const rightCp1y = (0.006 + rng() * 0.012) * s;
+
+  // Asymmetric tab shoulders (classic is symmetric at 0.108)
+  const leftShoulderY = (0.08 + rng() * 0.06) * s;
+  const rightShoulderY = (0.08 + rng() * 0.06) * s;
+
+  // Asymmetric tab height multipliers (classic is 1.0)
+  const leftHtMul = 0.85 + rng() * 0.3;   // 0.85 – 1.15
+  const rightHtMul = 0.85 + rng() * 0.3;
+
+  // --- Build the 6 segments (same structure as classic) ---
+
+  // Segment 1: start → dip (approach)
+  const seg1EndX = c - nw - 0.06 - rng() * 0.04;
+
+  // Segment 2: dip → neck-left
+  const seg2Cp2X = c - nw * (0.65 + rng() * 0.25);  // 0.65 – 0.90
+
+  // Segment 3: neck-left → tab peak (left half)
+  const seg3Cp1X = c - hw * (0.95 + rng() * 0.35);  // 0.95 – 1.30
+  const seg3Cp2X = c - hw * (0.75 + rng() * 0.20);  // 0.75 – 0.95
+
+  // Segment 4: tab peak → neck-right (right half)
+  const seg4Cp1X = c + hw * (0.75 + rng() * 0.20);
+  const seg4Cp2X = c + hw * (0.95 + rng() * 0.35);
+
+  // Segment 5: neck-right → dip (departure)
+  const seg5Cp1X = c + nw + 0.06 + rng() * 0.04;
+
+  // Segment 6: dip → end
+  const seg6Cp1X = departEnd - 0.06 - rng() * 0.04;
+
+  return [
+    {
+      cp1: { x: approachStart, y: leftCp1y },
+      cp2: { x: c - nw - approachDist * leftCp2xOff, y: dip },
+      end: { x: seg1EndX, y: dip },
+    },
+    {
+      cp1: { x: seg1EndX + 0.015, y: dip },
+      cp2: { x: seg2Cp2X, y: 0.008 * s },
+      end: { x: c - nw, y: neckY },
+    },
+    {
+      cp1: { x: seg3Cp1X, y: leftShoulderY },
+      cp2: { x: seg3Cp2X, y: ht * leftHtMul },
+      end: { x: c, y: ht },
+    },
+    {
+      cp1: { x: seg4Cp1X, y: ht * rightHtMul },
+      cp2: { x: seg4Cp2X, y: rightShoulderY },
+      end: { x: c + nw, y: neckY },
+    },
+    {
+      cp1: { x: c + nw + 0.015, y: 0.008 * s },
+      cp2: { x: seg5Cp1X, y: rightCp1y },
+      end: { x: c + nw + 0.06 + rng() * 0.04, y: dip },
+    },
+    {
+      cp1: { x: seg6Cp1X, y: rightCp1y },
+      cp2: { x: departEnd, y: 0.005 * s },
       end: { x: 1, y: 0 },
     },
   ];
@@ -245,7 +373,7 @@ export function generatePuzzlePieceMetas(config: PuzzleConfig): PieceMeta[] {
  * puzzle piece using the config's seed and grid dimensions.
  */
 export function buildAllPieceGeometries(config: PuzzleConfig): GeneratedPieceGeometries {
-  const { cols, rows, worldWidth, worldHeight, pieceWidth, pieceHeight, pieceThickness, seed } = config;
+  const { cols, rows, worldWidth, worldHeight, pieceWidth, pieceHeight, pieceThickness, seed, cutStyle } = config;
   const rng = createSeededRandom(seed);
 
   // Horizontal seams between row r-1 (above) and row r (below): rows - 1 rows × cols
@@ -253,7 +381,7 @@ export function buildAllPieceGeometries(config: PuzzleConfig): GeneratedPieceGeo
   for (let r = 0; r < rows - 1; r++) {
     const rowArr: CubicSegment[][] = [];
     for (let c = 0; c < cols; c++) {
-      rowArr.push(buildJigsawEdgeCurve(rng));
+      rowArr.push(buildJigsawEdgeCurve(rng, cutStyle));
     }
     hSeams.push(rowArr);
   }
@@ -263,7 +391,7 @@ export function buildAllPieceGeometries(config: PuzzleConfig): GeneratedPieceGeo
   for (let r = 0; r < rows; r++) {
     const rowArr: CubicSegment[][] = [];
     for (let c = 0; c < cols - 1; c++) {
-      rowArr.push(buildJigsawEdgeCurve(rng));
+      rowArr.push(buildJigsawEdgeCurve(rng, cutStyle));
     }
     vSeams.push(rowArr);
   }

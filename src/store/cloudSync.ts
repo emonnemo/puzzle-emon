@@ -3,6 +3,7 @@ import {
   ASPECT_RATIO_PRESETS,
   AspectRatioId,
   ClusterState,
+  CutStyle,
   DifficultyTier,
   PuzzleConfig,
   SavedPuzzleSummary,
@@ -70,6 +71,7 @@ interface CloudPuzzleRow {
   image_storage_path: string;
   aspect_ratio_id: AspectRatioId;
   difficulty: DifficultyTier;
+  cut_style: string;
   cols: number;
   rows: number;
   seed: number;
@@ -105,6 +107,7 @@ function hydrateConfigFromShared(puz: SharedPuzzlePayload): PuzzleConfig {
     title: puz.title,
     aspectRatioId: puz.aspectRatioId,
     difficulty: puz.difficulty,
+    cutStyle: puz.cutStyle ?? 'classic',
     cols: puz.cols,
     rows: puz.rows,
     worldWidth: preset.worldWidth,
@@ -146,6 +149,7 @@ export async function publishPuzzleToCloud(params: {
         title: params.config.title,
         aspectRatioId: params.config.aspectRatioId,
         difficulty: params.config.difficulty,
+        cutStyle: params.config.cutStyle,
         cols: params.config.cols,
         rows: params.config.rows,
         seed: params.config.seed,
@@ -193,6 +197,7 @@ export async function publishPuzzleToCloud(params: {
       image_storage_path: storagePath,
       aspect_ratio_id: params.config.aspectRatioId,
       difficulty: params.config.difficulty,
+      cut_style: params.config.cutStyle,
       cols: params.config.cols,
       rows: params.config.rows,
       seed: params.config.seed,
@@ -313,6 +318,7 @@ export async function listCloudSavedPuzzles(userId: string): Promise<SavedPuzzle
         image_storage_path,
         aspect_ratio_id,
         difficulty,
+        cut_style,
         cols,
         rows,
         seed,
@@ -417,6 +423,7 @@ export async function loadCloudPuzzleSession(
         image_storage_path,
         aspect_ratio_id,
         difficulty,
+        cut_style,
         cols,
         rows,
         seed,
@@ -451,6 +458,7 @@ export async function loadCloudPuzzleSession(
       title: puz.title,
       aspectRatioId: puz.aspect_ratio_id,
       difficulty: puz.difficulty,
+      cutStyle: (puz.cut_style as CutStyle) ?? 'classic',
       cols: puz.cols,
       rows: puz.rows,
       seed: Number(puz.seed),
@@ -508,7 +516,7 @@ export async function fetchSharedPuzzleBySlug(
   const { data, error } = await supabase
     .from('puzzles')
     .select(
-      'id, share_slug, title, image_storage_path, aspect_ratio_id, difficulty, cols, rows, seed, rotation_enabled, face_down_scramble, created_at'
+      'id, share_slug, title, image_storage_path, aspect_ratio_id, difficulty, cut_style, cols, rows, seed, rotation_enabled, face_down_scramble, created_at'
     )
     .eq('share_slug', shareSlug)
     .single();
@@ -526,6 +534,7 @@ export async function fetchSharedPuzzleBySlug(
     title: puz.title,
     aspectRatioId: puz.aspect_ratio_id,
     difficulty: puz.difficulty,
+    cutStyle: (puz.cut_style as CutStyle) ?? 'classic',
     cols: puz.cols,
     rows: puz.rows,
     seed: Number(puz.seed),
